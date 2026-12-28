@@ -11,10 +11,5 @@ fn stack() -> Vec<model.Stamped> {
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
-    try {
-        std.sys.Stdio.write_out(std.json.encode(stack()))?
-        0
-    } catch {
-        std.sys.IoError { .. } => 2,
-    }
+    model.run(stack())
 }
