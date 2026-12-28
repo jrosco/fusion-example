@@ -39,7 +39,7 @@ fn stack() -> Vec<model.Stamped> {
             }),
         }),
 
-        model.stamp_depends(model.Resource.Bucket {
+        model.stamp(model.Resource.Bucket {
             name: "joel-test-bucket-zz1",
             reg: "ap-southeast-2",
 
@@ -83,7 +83,7 @@ fn stack() -> Vec<model.Stamped> {
                     },
                 ],
             }),
-        }, ["role:joel-test-role"]),
+        }),
     ]
 }
 
