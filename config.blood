@@ -1,0 +1,20 @@
+namespace config
+
+// Your infrastructure, declared as typed Blood via the `model` schema. This is the
+// source of truth and lives in the app repo. The compiled binary just prints the stack
+// (as Stamped wire records) on stdout; the engine (`iac`) consumes it.
+
+fn stack() -> Vec<model.Stamped> {
+    [
+        model.stamp(model.Resource.Bucket { name: "joel-test-bucket-zz1", reg: "ap-southeast-2" }),
+    ]
+}
+
+pub fn main() -> u8 needs { std.sys.Stdio } {
+    try {
+        std.sys.Stdio.write_out(std.json.encode(stack()))?
+        0
+    } catch {
+        std.sys.IoError { .. } => 2,
+    }
+}
