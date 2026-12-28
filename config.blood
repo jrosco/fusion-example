@@ -87,5 +87,5 @@ fn stack() -> Vec<model.Stamped> {
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
-    model.run(stack())
+    model.run([model.stack("dev", stack())])
 }
