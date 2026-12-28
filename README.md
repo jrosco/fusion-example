@@ -4,9 +4,9 @@ A sample app-config for [fusion](https://github.com/jrosco/fusion) — the templ
 repo should model. This is the **source of truth** for what infrastructure you want; it is
 compiled and released from here (CI), never edited on a user's machine.
 
-Declares resources as typed [Blood](https://github.com/anomalyco/blood) via
-[fusion-model](https://github.com/jrosco/fusion-model). The compiled binary just prints the
-desired stack as JSON, which the engine consumes.
+Declares resources as typed [Blood](https://github.com/anomalyco/blood) via the schema in
+[fusion-provider-aws](https://github.com/jrosco/fusion-provider-aws)'s `model/` package. The
+compiled binary just prints the desired stack as JSON, which the engine consumes.
 
 ## Configure
 
