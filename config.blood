@@ -5,10 +5,40 @@ namespace config
 // The compiled binary just prints the stack (as Stamped wire records) on stdout; the engine
 // (`fusion`) consumes it.
 
-// A bucket with most optional config set, plus an IAM role it grants access to. Every field
-// is optional — a plain bucket is just `name` + `reg`. Omit whichever you don't need.
+// NOTE: order matters for cross-resource references. The bucket policy below names
+// `role:joel-test-role` as its principal, and AWS rejects a bucket policy whose principal
+// role doesn't exist yet — so the role is declared BEFORE the bucket.
 fn stack() -> Vec<model.Stamped> {
     [
+        // An IAM role used against the bucket below: an application (or EC2 instance) assumes
+        // this role, and its policy scopes it to read/list/write *that one bucket*.
+        model.stamp(model.Resource.IamRole {
+            name: "joel-test-role",
+
+            // who may assume (trust) this role — a trust policy (no Resource element)
+            assume_role_policy: model.PolicyDocument {
+                statements: [
+                    model.PolicyStatement {
+                        effect: "Allow",
+                        actions: ["sts:AssumeRole"],
+                        resources: [],
+                        service_principal: Option.Some("ec2.amazonaws.com"),
+                    },
+                ],
+            },
+
+            // what the role may do — an identity policy, so no principal (the role is the principal).
+            policy: Option.Some(model.PolicyDocument {
+                statements: [
+                    model.PolicyStatement {
+                        effect: "Allow",
+                        actions: ["s3:ListBucket", "s3:GetObject", "s3:PutObject"],
+                        resources: ["arn:aws:s3:::joel-test-bucket-zz1", "arn:aws:s3:::joel-test-bucket-zz1/*"],
+                    },
+                ],
+            }),
+        }),
+
         model.stamp(model.Resource.Bucket {
             name: "joel-test-bucket-zz1",
             reg: "ap-southeast-2",
@@ -50,35 +80,6 @@ fn stack() -> Vec<model.Stamped> {
                         actions: ["s3:ListBucket", "s3:GetObject"],
                         resources: ["arn:aws:s3:::joel-test-bucket-zz1", "arn:aws:s3:::joel-test-bucket-zz1/*"],
                         aws_principal: Option.Some(["role:joel-test-role"]),
-                    },
-                ],
-            }),
-        }),
-
-        // An IAM role used against the bucket above: an application (or EC2 instance) assumes
-        // this role, and its policy scopes it to read/list/write *that one bucket*.
-        model.stamp(model.Resource.IamRole {
-            name: "joel-test-role",
-
-            // who may assume (trust) this role — a trust policy (no Resource element)
-            assume_role_policy: model.PolicyDocument {
-                statements: [
-                    model.PolicyStatement {
-                        effect: "Allow",
-                        actions: ["sts:AssumeRole"],
-                        resources: [],
-                        service_principal: Option.Some("ec2.amazonaws.com"),
-                    },
-                ],
-            },
-
-            // what the role may do — an identity policy, so no principal (the role is the principal).
-            policy: Option.Some(model.PolicyDocument {
-                statements: [
-                    model.PolicyStatement {
-                        effect: "Allow",
-                        actions: ["s3:ListBucket", "s3:GetObject", "s3:PutObject"],
-                        resources: ["arn:aws:s3:::joel-test-bucket-zz1", "arn:aws:s3:::joel-test-bucket-zz1/*"],
                     },
                 ],
             }),
