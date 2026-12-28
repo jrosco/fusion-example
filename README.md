@@ -1,11 +1,11 @@
-# ichor-example
+# fusion-example
 
-A sample app-config for [ichor](https://github.com/jrosco/ichor) — the template your own app
+A sample app-config for [fusion](https://github.com/jrosco/fusion) — the template your own app
 repo should model. This is the **source of truth** for what infrastructure you want; it is
 compiled and released from here (CI), never edited on a user's machine.
 
 Declares resources as typed [Blood](https://github.com/anomalyco/blood) via
-[ichor-model](https://github.com/jrosco/ichor-model). The compiled binary just prints the
+[fusion-model](https://github.com/jrosco/fusion-model). The compiled binary just prints the
 desired stack as JSON, which the engine consumes.
 
 ## Configure
@@ -16,7 +16,7 @@ Edit `config.blood` (add buckets, remove them, change regions — it's real code
 
 ```console
 blood pkg lock
-blood build config.main -o ./ichor-config
-ichor plan ./ichor-config
-ichor apply ./ichor-config
+blood build config.main -o ./fusion-config
+fusion plan ./fusion-config
+fusion apply ./fusion-config
 ```

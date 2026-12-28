@@ -2,7 +2,7 @@ namespace config
 
 // Your infrastructure, declared as typed Blood via the `model` schema. This is the
 // source of truth and lives in the app repo. The compiled binary just prints the stack
-// (as Stamped wire records) on stdout; the engine (`ichor`) consumes it.
+// (as Stamped wire records) on stdout; the engine (`fusion`) consumes it.
 
 // A bucket with most optional config set. Every field below is optional — a plain
 // bucket is just `name` + `reg`. Omit whichever you don't need.
