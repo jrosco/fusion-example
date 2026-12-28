@@ -1,0 +1,4 @@
+# local state + build artifacts (per-app)
+.iac-state/
+iac-config
+.blood/
