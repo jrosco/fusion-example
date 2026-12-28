@@ -4,9 +4,45 @@ namespace config
 // source of truth and lives in the app repo. The compiled binary just prints the stack
 // (as Stamped wire records) on stdout; the engine (`iac`) consumes it.
 
+// A bucket with most optional config set. Every field below is optional — a plain
+// bucket is just `name` + `reg`. Omit whichever you don't need.
 fn stack() -> Vec<model.Stamped> {
     [
-        model.stamp(model.Resource.Bucket { name: "joel-test-bucket-zz1", reg: "ap-southeast-2" }),
+        model.stamp(model.Resource.Bucket {
+            name: "joel-test-bucket-zz1",
+            reg: "ap-southeast-2",
+
+            // object versioning: "Enabled" or "Suspended"
+            versioning: Option.Some("Enabled"),
+
+            // lifecycle rules (expire and/or transition objects)
+            lifecycle: Option.Some([
+                model.LifecycleRule {
+                    id: "expire-after-30d",
+                    expiration_days: Option.Some(30),
+                },
+            ]),
+
+            // free-form key/value tags
+            tags: Option.Some([
+                model.Tag { key: "env", value: "test" },
+            ]),
+
+            // default encryption: "AES256" (SSE-S3) or "aws:kms" (then set kms_key_id too)
+            encryption: Option.Some("AES256"),
+
+            // block public access — the recommended default for non-public buckets
+            public_access_block: Option.Some(model.PublicAccessBlock {
+                block_public_acls: true,
+                block_public_policy: true,
+                ignore_public_acls: true,
+                restrict_public_buckets: true,
+            }),
+
+            // a bucket policy is a raw JSON document. Public policies (Principal "*")
+            // are rejected by AWS Block Public Access, so scope the principal:
+            //   policy: Option.Some("{ \"Version\": \"2012-10-17\", \"Statement\": [ ... ] }"),
+        }),
     ]
 }
 
