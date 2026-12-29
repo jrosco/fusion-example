@@ -1,19 +1,17 @@
 namespace config
 
-// Your infrastructure, declared as typed Blood via the `model` schema (which lives in the
-// AWS provider's `model/` package). This is the source of truth and lives in the app repo.
-// The compiled binary just prints the stack (as Stamped wire records) on stdout; the engine
-// (`fusion`) consumes it.
+// Your infrastructure, declared as typed Blood via the `model` schema. This is the
+// source of truth and lives in the app repo. The compiled binary just prints the stacks
+// (as Stamped wire records) on stdout; the engine (`fusion`) consumes it.
 
-// NOTE: order matters for cross-resource references. The bucket policy below names
-// `role:joel-test-role` as its principal, and AWS rejects a bucket policy whose principal
-// role doesn't exist yet — so the role is declared BEFORE the bucket.
-fn stack() -> Vec<model.Stamped> {
+// One parameterised stack: `name` drives the role/bucket names and the cross-resource
+// reference, `reg` the region, `env` the tag. Call it once per environment.
+fn stack(name: str, reg: str, env: str) -> Vec<model.Stamped> {
     [
-        // An IAM role used against the bucket below: an application (or EC2 instance) assumes
-        // this role, and its policy scopes it to read/list/write *that one bucket*.
+        // An IAM role used against the bucket below: an application (or EC2 instance)
+        // assumes this role, and its policy scopes it to read/list/write *that one bucket*.
         model.stamp(model.Resource.IamRole {
-            name: "joel-test-role",
+            name: "${name}-role",
 
             // who may assume (trust) this role — a trust policy (no Resource element)
             assume_role_policy: model.PolicyDocument {
@@ -33,15 +31,15 @@ fn stack() -> Vec<model.Stamped> {
                     model.PolicyStatement {
                         effect: "Allow",
                         actions: ["s3:ListBucket", "s3:GetObject", "s3:PutObject"],
-                        resources: ["arn:aws:s3:::joel-test-bucket-zz1", "arn:aws:s3:::joel-test-bucket-zz1/*"],
+                        resources: ["arn:aws:s3:::${name}-bucket", "arn:aws:s3:::${name}-bucket/*"],
                     },
                 ],
             }),
         }),
 
         model.stamp(model.Resource.Bucket {
-            name: "joel-test-bucket-zz1",
-            reg: "ap-southeast-2",
+            name: "${name}-bucket",
+            reg: reg.clone(),
 
             // object versioning: "Enabled" or "Suspended"
             versioning: Option.Some("Enabled"),
@@ -56,7 +54,8 @@ fn stack() -> Vec<model.Stamped> {
 
             // free-form key/value tags
             tags: Option.Some([
-                model.Tag { key: "env", value: "test" },
+                model.Tag { key: "env", value: env.clone() },
+                model.Tag { key: "owner", value: "jrosco" },
             ]),
 
             // default encryption: "AES256" (SSE-S3) or "aws:kms" (then set kms_key_id too)
@@ -70,16 +69,16 @@ fn stack() -> Vec<model.Stamped> {
                 restrict_public_buckets: true,
             }),
 
-            // a bucket (resource) policy, built from the typed PolicyDocument and attached via
-            // PutBucketPolicy. `role:joel-test-role` is a *reference* — the provider resolves it
-            // to the account's role ARN at apply time (no hardcoded account id).
+            // a bucket (resource) policy, built from the typed `PolicyDocument` and attached
+            // via PutBucketPolicy. `role:${name}-role` is a reference — the provider resolves
+            // it to the account's role ARN at apply time (no hardcoded account id).
             policy: Option.Some(model.PolicyDocument {
                 statements: [
                     model.PolicyStatement {
                         effect: "Allow",
                         actions: ["s3:ListBucket", "s3:GetObject"],
-                        resources: ["arn:aws:s3:::joel-test-bucket-zz1", "arn:aws:s3:::joel-test-bucket-zz1/*"],
-                        aws_principal: Option.Some(["role:joel-test-role"]),
+                        resources: ["arn:aws:s3:::${name}-bucket", "arn:aws:s3:::${name}-bucket/*"],
+                        aws_principal: Option.Some(["role:${name}-role"]),
                     },
                 ],
             }),
@@ -88,5 +87,8 @@ fn stack() -> Vec<model.Stamped> {
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
-    model.run([model.stack("dev", stack())])
+    model.run([
+        model.stack("dev",  stack("joel-test", "ap-southeast-2", "test")),
+        model.stack("prod", stack("joel-prod", "ap-southeast-2", "prod")),
+    ])
 }
