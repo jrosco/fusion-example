@@ -3,7 +3,8 @@ Package {
     version: "0.1.0"
     entry: "config.main"
     deps: [
-        Dep { name: "model", source: .Git { url: "https://github.com/jrosco/fusion-provider-aws.git", tag: "v0.9.0", path: "model" }, caps: [.Stdio] }
+        Dep { name: "fusion", source: .Git { url: "https://github.com/jrosco/fusion.git", rev: "6d8181cbf4a91aa6f9f2313aad4f5921ca1f578b", path: "core" }, caps: [.Stdio] }
+        Dep { name: "aws", source: .Git { url: "https://github.com/jrosco/fusion-provider-aws.git", tag: "v0.12.0", path: "aws" }, caps: [.Stdio] }
     ]
     caps: [.Stdio]
 }

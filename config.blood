@@ -1,94 +1,157 @@
 namespace config
 
-// Your infrastructure, declared as typed Blood via the `model` schema. This is the
-// source of truth and lives in the app repo. The compiled binary just prints the stacks
-// (as Stamped wire records) on stdout; the engine (`fusion`) consumes it.
+// Keep this prefix and the expiry setting aligned with your existing stack.
+// Bucket names must be globally unique. Inspect the plan before an AWS apply.
+priv fn application(name: str, reg: str, env: str, expiry: u64) -> Vec<fusion.Resource> {
+    let role = aws.resource(aws.Resource.IamRole {
+        name: "${name}-role",
 
-// One parameterised stack: `name` drives the role/bucket names and the cross-resource
-// reference, `reg` the region, `env` the tag. Call it once per environment.
-fn stack(name: str, reg: str, env: str) -> Vec<model.Stamped> {
-    [
-        // An IAM role used against the bucket below: an application (or EC2 instance)
-        // assumes this role, and its policy scopes it to read/list/write *that one bucket*.
-        model.stamp(model.Resource.IamRole {
-            name: "${name}-role",
-
-            // who may assume (trust) this role — a trust policy (no Resource element)
-            assume_role_policy: model.PolicyDocument {
-                statements: [
-                    model.PolicyStatement {
-                        effect: "Allow",
-                        actions: ["sts:AssumeRole"],
-                        resources: [],
-                        service_principal: Option.Some("ec2.amazonaws.com"),
-                    },
-                ],
-            },
-
-            // what the role may do — an identity policy, so no principal (the role is the principal).
-            policy: Option.Some(model.PolicyDocument {
-                statements: [
-                    model.PolicyStatement {
-                        effect: "Allow",
-                        actions: ["s3:ListBucket", "s3:GetObject", "s3:PutObject"],
-                        resources: ["arn:aws:s3:::${name}-bucket", "arn:aws:s3:::${name}-bucket/*"],
-                    },
-                ],
-            }),
-        }),
-
-        model.stamp(model.Resource.Bucket {
-            name: "${name}-bucket",
-            reg: reg.clone(),
-
-            // object versioning: "Enabled" or "Suspended"
-            versioning: Option.Some("Enabled"),
-
-            // lifecycle rules (expire and/or transition objects)
-            lifecycle: Option.Some([
-                model.LifecycleRule {
-                    id: "expire-after-30d",
-                    expiration_days: Option.Some(30),
+        // who may assume (trust) this role — a trust policy (no Resource element)
+        assume_role_policy: aws.PolicyDocument {
+            statements: [
+                aws.PolicyStatement {
+                    effect: "Allow",
+                    actions: ["sts:AssumeRole"],
+                    resources: [],
+                    service_principal: Option.Some("ec2.amazonaws.com"),
                 },
-            ]),
+            ],
+        },
 
-            // free-form key/value tags
-            tags: Option.Some([
-                model.Tag { key: "env", value: env.clone() },
-                model.Tag { key: "owner", value: "jrosco" },
-            ]),
-
-            // default encryption: "AES256" (SSE-S3) or "aws:kms" (then set kms_key_id too)
-            encryption: Option.Some("AES256"),
-
-            // block public access — the recommended default for non-public buckets
-            public_access_block: Option.Some(model.PublicAccessBlock {
-                block_public_acls: true,
-                block_public_policy: true,
-                ignore_public_acls: true,
-                restrict_public_buckets: true,
-            }),
-
-            // a bucket (resource) policy, built from the typed `PolicyDocument` and attached
-            // via PutBucketPolicy. `role:${name}-role` is a reference — the provider resolves
-            // it to the account's role ARN at apply time (no hardcoded account id).
-            policy: Option.Some(model.PolicyDocument {
-                statements: [
-                    model.PolicyStatement {
-                        effect: "Allow",
-                        actions: ["s3:ListBucket", "s3:GetObject"],
-                        resources: ["arn:aws:s3:::${name}-bucket", "arn:aws:s3:::${name}-bucket/*"],
-                        aws_principal: Option.Some(["role:${name}-role"]),
-                    },
-                ],
-            }),
+        // what the role may do — an identity policy, so no principal (the role is the principal).
+        policy: Option.Some(aws.PolicyDocument {
+            statements: [
+                aws.PolicyStatement {
+                    effect: "Allow",
+                    actions: ["s3:ListBucket", "s3:GetObject", "s3:PutObject"],
+                    resources: ["arn:aws:s3:::${name}-bucket", "arn:aws:s3:::${name}-bucket/*"],
+                },
+            ],
         }),
-    ]
+    }, fusion.Options {})
+    let bucket = aws.resource(aws.Resource.Bucket {
+        name: "${name}-bucket",
+        reg: reg.clone(),
+
+        // object versioning: "Enabled" or "Suspended"
+        versioning: Option.Some("Enabled"),
+
+        // lifecycle rules (expire and/or transition objects)
+        lifecycle: Option.Some([
+            aws.LifecycleRule {
+                id: "expire-after-${expiry}d",
+                expiration_days: Option.Some(expiry),
+            },
+        ]),
+
+        // free-form key/value tags
+        tags: Option.Some([
+            aws.Tag { key: "env", value: env.clone() },
+            aws.Tag { key: "owner", value: "jrosco" },
+        ]),
+
+        // default encryption: "AES256" (SSE-S3) or "aws:kms" (then set kms_key_id too)
+        encryption: Option.Some("AES256"),
+
+        // block public access — the recommended default for non-public buckets
+        public_access_block: Option.Some(aws.PublicAccessBlock {
+            block_public_acls: true,
+            block_public_policy: true,
+            ignore_public_acls: true,
+            restrict_public_buckets: true,
+        }),
+
+        // a bucket (resource) policy, built from the typed `PolicyDocument` and attached
+        // via PutBucketPolicy. `role:${name}-role` is a reference — the provider resolves
+        // it to the account's role ARN at apply time (no hardcoded account id).
+        policy: Option.Some(aws.PolicyDocument {
+            statements: [
+                aws.PolicyStatement {
+                    effect: "Allow",
+                    actions: ["s3:ListBucket", "s3:GetObject"],
+                    resources: ["arn:aws:s3:::${name}-bucket", "arn:aws:s3:::${name}-bucket/*"],
+                    aws_principal: Option.Some([role.id.clone()]),
+                },
+            ],
+        }),
+    }, fusion.Options { depends_on: [role.id.clone()] })
+    [role, bucket]
+}
+
+// First clear the guard in a separate apply; destroy cannot bypass it.
+priv fn lifecycle_demo(name: str, reg: str, protect: bool) -> Vec<fusion.Resource> {
+    let role = aws.resource(aws.Resource.IamRole {
+        name: "${name}-reader",
+        assume_role_policy: aws.PolicyDocument { statements: [aws.PolicyStatement {
+            effect: "Allow", actions: ["sts:AssumeRole"], resources: [],
+            service_principal: .Some("ec2.amazonaws.com"),
+        }] },
+    }, fusion.Options {})
+    let retained = aws.resource(aws.Resource.Bucket {
+        name: "${name}-retained", reg: reg.clone(), encryption: .Some("AES256"),
+    }, fusion.Options { lifecycle: fusion.Lifecycle { retain_on_delete: true } })
+    let normal = aws.resource(aws.Resource.Bucket {
+        name: "${name}-normal", reg: reg.clone(), encryption: .Some("AES256"),
+    }, fusion.Options {})
+    let protected = aws.resource(aws.Resource.Bucket {
+        name: "${name}-protected", reg: reg.clone(), encryption: .Some("AES256"),
+        policy: .Some(aws.PolicyDocument { statements: [aws.PolicyStatement {
+            effect: "Allow", actions: ["s3:ListBucket"],
+            resources: ["arn:aws:s3:::${name}-protected"], aws_principal: .Some([role.id.clone()]),
+        }] }),
+    }, fusion.Options {
+        depends_on: [role.id.clone()],
+        lifecycle: fusion.Lifecycle { prevent_destroy: protect },
+    })
+    [role, retained, normal, protected]
+}
+
+// aws.Tag.value is a string. This small input type holds a reference until
+// Fusion resolves it; aws/s3 receives an ordinary Bucket with string tags.
+@derive(std.Json)
+priv struct InputTag {
+    key: str,
+    value: fusion.Input,
+}
+
+@derive(std.Json)
+priv enum ReportPayload {
+    Bucket { name: str, reg: str, encryption: str, tags: Vec<InputTag> },
+}
+
+priv fn reports(name: str, reg: str, source_id: str) -> fusion.Resource {
+    let bucket = aws.Resource.Bucket { name: name.clone(), reg: reg.clone() }
+    let source = fusion.StackOutput { stack: "dev", resource: source_id.clone(), output: "arn" }
+    let payload = ReportPayload.Bucket {
+        name: name.clone(), reg: reg.clone(), encryption: "AES256",
+        tags: [InputTag { key: "source-arn", value: fusion.output_ref(source) }],
+    }
+    fusion.resource(aws.id(bucket), aws.provider(bucket), payload, fusion.Options {})
 }
 
 pub fn main() -> u8 needs { std.sys.Stdio } {
-    model.run([
-        model.stack("dev",  stack("joel-test", "ap-southeast-2", "test")),
-        model.stack("prod", stack("joel-prod", "ap-southeast-2", "prod")),
+    let prefix = "joel"
+    let reg = "ap-southeast-2"
+    let expiry: u64 = 30
+    let protect = true
+    let dev = application("${prefix}-test", reg, "test", expiry)
+    let report = reports("${prefix}-reports", reg, "bucket:${prefix}-test-bucket")
+    fusion.run([
+        fusion.stack("dev", dev),
+        fusion.stack("prod", application("${prefix}-prod", reg, "prod", expiry)),
+        fusion.stack("lifecycle", lifecycle_demo("${prefix}-lifecycle", reg, protect)),
+        fusion.stack("reports", [report]),
     ])
+}
+
+test "a resolved report payload decodes as an AWS bucket" {
+    let resolved = ReportPayload.Bucket {
+        name: "demo", reg: "ap-southeast-2", encryption: "AES256",
+        tags: [InputTag { key: "source-arn", value: fusion.literal("source") }],
+    }
+    let actual: aws.Resource = std.json.decode(std.json.encode(resolved))?
+    assert actual == aws.Resource.Bucket {
+        name: "demo", reg: "ap-southeast-2", encryption: .Some("AES256"),
+        tags: .Some([aws.Tag { key: "source-arn", value: "source" }]),
+    }
 }
