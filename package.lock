@@ -1,13 +1,23 @@
 Lock {
   deps: [
     LockedDep {
-      name: "model"
+      name: "aws"
       url: "https://github.com/jrosco/fusion-provider-aws.git"
+      version: "0.12.0"
+      ref: "refs/tags/v0.12.0"
+      commit: "cb5777fe7e1d59f334c8c62497debb89f1f9abd4"
+      hash: "blake3:adc9c1d316cc540532ba745028f0ddba1e5b3d0f95ac59a9e947102c03e70ca5"
+      path: "aws"
+      deps: ["fusion"]
+      caps: [.Stdio]
+    }
+    LockedDep {
+      name: "fusion"
+      url: "https://github.com/jrosco/fusion.git"
       version: "0.1.0"
-      ref: "refs/tags/v0.9.0"
-      commit: "90144d5ff9e51db144523f5d003f4c0722c2a21d"
-      hash: "blake3:9e9b7a0acc26663bbc57e45e09fff8b141c14180999f43bc66d3476051e34ddf"
-      path: "model"
+      commit: "6d8181cbf4a91aa6f9f2313aad4f5921ca1f578b"
+      hash: "blake3:9146677f088b3fbc97525de78981701be3f887932fe1622ca857367bd1523284"
+      path: "core"
       caps: [.Stdio]
     }
   ]

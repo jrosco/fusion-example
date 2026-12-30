@@ -1,4 +1,8 @@
-# local state + build artifacts (per-app)
+# Local state, plans and build artifacts
 .fusion-state/
-fusion-config
+/config
+/fusion-config
 .blood/
+*.fplan
+*.plan
+__pycache__/
